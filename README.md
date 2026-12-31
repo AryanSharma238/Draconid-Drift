@@ -1,64 +1,73 @@
 # Draconid Drift
 
-Planet X and SPHEREx, NASA Space Apps 2026. Enter RA/Dec or click an all-sky map, then watch the SPHEREx frames of that patch as a short smooth video and get a one-number verdict on whether something moved.
+Draconid Drift shows how a patch of sky has changed since 2000. Pick a star or draw a box on the sky map, and it plays NASA SPHEREx images of that spot next to an older image from 2MASS or WISE, so you can see what moved.
 
-## Run
+We built it for the "Planet X and SPHEREx" challenge at NASA Space Apps 2026.
+
+![Barnard's Star in 2MASS and SPHEREx](docs/screenshot.png)
+
+*Barnard's Star in 2000 (left) and in 2026 (right).*
+
+## Features
+
+- Sky map with search, zoom and box selection
+- Playback of the SPHEREx frames in six wavelength bands from 0.75 to 5.0 µm
+- Spectrum and brightness over time for the selected star
+- Distance, temperature, motion and nearby objects from public catalogues
+- 3D map of the stars and galaxies in the frame
+
+## Setup
+
+Python 3.10 or newer.
 
 ```
 pip install -r requirements.txt
-streamlit run app.py
+python stage_server.py
 ```
 
-Deploy: push to GitHub, then create the app on Streamlit Community Cloud with `app.py` as the entry point.
+Then open http://localhost:8501.
 
-Real data needs internet access to IRSA. If your network blocks it, run `python scripts/precompute.py` once on a machine that can reach IRSA. It caches cutouts for the five presets in `data/cache/`, and the app loads from the cache first.
+Five targets are saved in the repo and load quickly: Barnard's Star, Epsilon Indi B, WISE 0855, RW Aurigae and R Draconis. Anywhere else is downloaded from the public SPHEREx archive, so it needs internet and takes longer.
 
-Tick "demo data" in the app to use labelled synthetic frames.
+To link straight to a position, add the coordinates to the address: `http://localhost:8501/?ra=269.45&dec=4.77`
 
-Tests: `python -m pytest -q`
+## Tests
 
-## The five presets
+```
+python -m pytest -q
+```
 
-Barnard's Star, Epsilon Indi B, WISE 0855, RW Aurigae, R Draconis. Positions are moved to the SPHEREx epoch (2026.3) using proper motion before searching.
+## Files
 
-## Player
+| Folder | Purpose |
+|---|---|
+| `stage_server.py` | Web server for the app |
+| `frontend/` | Svelte interface |
+| `drift/` | Image cleaning, motion search, spectra and catalogue lookups |
+| `backend/` | Separate API for streaming SPHEREx cutouts |
+| `data/` | Saved results for the five targets |
+| `scripts/` | Tools for building the data files |
+| `tests/` | Unit tests |
 
-Fixed inverted grayscale, one stretch for every frame, same grid, a date and wavelength label on each frame, and an epoch strip. All frames are preloaded so playback does not flicker. Views: all frames, burst stacks, and fixed versus motion-tracked stack.
+## How motion is found
 
-## The verdict
+The frames are lined up on the same grid, then added together along many possible speeds and directions. A real moving object gets brighter when the frames are shifted along its path. The search is repeated on frames with shuffled dates to see how often noise alone looks this good.
 
-The big number is the confidence = 1 − FAP. FAP is the false-alarm probability from time-permutation scrambles over the same region and velocity grid, so the look-elsewhere effect is included. It is not the probability that the object is real.
+## Limitations
 
-Hover the number to see the five checks:
+- Stars with a known motion in the catalogues are labelled as moving from that motion, not from the SPHEREx search alone.
+- The pass marks for the motion checks are rules of thumb.
+- Very bright stars like Barnard's Star saturate the detector, so their brightness is less reliable.
+- SPHEREx pixels are about 6 arcseconds wide, so slow motion is hard to see.
 
-| Check | Meaning | Pass rule (heuristic) |
-|---|---|---|
-| Strength ν | matched-filter S/N along the best track | reported |
-| Moving vs still Δχ² | track fit versus the best stationary source met on the track | must be positive |
-| Split-half | each half of the frames alone | min half ≥ 0.5 ν |
-| Leave-one-frame-out | drop each frame in turn | min ≥ 0.8 ν |
-| Flagged pixels | fraction of flagged pixels on the track | ≤ 25% |
+## Data
 
-The thresholds are heuristics, not calibrated cut-offs.
+SPHEREx, 2MASS and WISE images from [IRSA](https://irsa.ipac.caltech.edu), and star data from Gaia and SIMBAD.
 
-## Results on real SPHEREx frames (cached in data/cache)
+## Authors
 
-| Target | Frames | Verdict | Strength ν | Notes |
-|---|---|---|---|---|
-| Barnard's Star | 61 | possible mover (confidence ≥ 0.997) | 45 | star is saturated, 43% flagged pixels, so the flag check fails |
-| Epsilon Indi B | 92 | inconclusive (0.93) | 57 | moves only about 1 pixel over the baseline |
-| WISE 0855 | 45 | possible mover (0.95) | 20 | detector D6 |
-| RW Aurigae | 50 | no motion detected | 42 | stationary variable star |
-| R Draconis | 85 | no motion detected | 44 | stationary variable star |
+Aryan Sharma and Sankalp Lanka
 
-Confidence is 1 − FAP from 300 scrambles, so 0.997 is the highest value that run can report.
+## License
 
-## Honest limits
-
-- The unit tests use synthetic frames. Real-data results are the five cached targets above, with one run each.
-- The FAP covers a Gaussian-noise null with scrambles, and assumes constant flux over time.
-- WISE 0855 may be too faint in SPHEREx. Its listed coordinates are assumed to be epoch 2010.5.
-- Flag bit numbers should be checked against the file headers.
-- The Aladin click and the "Use this position" hand-off into Streamlit are untested. The SPHEREx HiPS layer is experimental.
-- Tracks passing through bright stars are rejected.
-- Demo data is always labelled synthetic.
+[MIT](LICENSE)
